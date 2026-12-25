@@ -1,0 +1,131 @@
+
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.core.window import Window
+
+Window.clearcolor = (0.05, 0.07, 0.12, 1)
+
+class SwedChenji(App):
+    def build(self):
+        self.current = "gharama"
+        self.gharama = ""
+        self.malipo = ""
+
+        main = BoxLayout(
+            orientation="vertical",
+            padding=12,
+            spacing=8
+        )
+
+        main.add_widget(Label(
+            text="[b]SWED CHENJI PRO ⚡[/b]",
+            markup=True,
+            font_size=26,
+            size_hint_y=.15
+        ))
+
+        self.display = Label(
+            text="INGIZA GHARAMA",
+            font_size=20,
+            size_hint_y=.12
+        )
+        main.add_widget(self.display)
+
+        self.screen = Label(
+            text="0",
+            font_size=36,
+            size_hint_y=.13
+        )
+        main.add_widget(self.screen)
+
+        keypad = GridLayout(
+            cols=3,
+            spacing=7,
+            size_hint_y=.48
+        )
+
+        for n in ["1","2","3","4","5",
+                  "6","7","8","9","CLEAR",
+                  "0","⌫"]:
+            b = Button(text=n, font_size=22)
+            b.bind(on_press=self.press)
+            keypad.add_widget(b)
+
+        main.add_widget(keypad)
+
+        actions = GridLayout(cols=2, spacing=7,
+                             size_hint_y=.15)
+
+        next_btn = Button(text="NEXT")
+        next_btn.bind(on_press=self.next)
+        actions.add_widget(next_btn)
+
+        calc = Button(text="HESABU")
+        calc.bind(on_press=self.calculate)
+        actions.add_widget(calc)
+
+        main.add_widget(actions)
+
+        self.result = Label(
+            text="Chenji itaonekana hapa",
+            font_size=20,
+            size_hint_y=.15
+        )
+        main.add_widget(self.result)
+
+        return main
+
+    def press(self, btn):
+        value = btn.text
+
+        if value == "CLEAR":
+            self.gharama = ""
+            self.malipo = ""
+            self.current = "gharama"
+            self.result.text = ""
+        elif value == "⌫":
+            if self.current == "gharama":
+                self.gharama = self.gharama[:-1]
+            else:
+                self.malipo = self.malipo[:-1]
+        elif self.current == "gharama":
+            self.gharama += value
+        else:
+            self.malipo += value
+
+        self.update()
+
+    def update(self):
+        data = self.gharama if self.current == "gharama" else self.malipo
+        self.display.text = (
+            "INGIZA GHARAMA" if self.current == "gharama"
+            else "INGIZA MALIPO"
+        )
+        self.screen.text = data if data else "0"
+
+    def next(self, btn):
+        if self.current == "gharama" and self.gharama:
+            self.current = "malipo"
+            self.update()
+
+    def calculate(self, btn):
+        try:
+            if not self.gharama or not self.malipo:
+                raise ValueError
+
+            tofauti = int(self.malipo) - int(self.gharama)
+
+            if tofauti > 0:
+                self.result.text = f"CHENJI: TSh {tofauti:,}"
+            elif tofauti == 0:
+                self.result.text = "MALIPO YAMETIMIA"
+            else:
+                self.result.text = f"BAKI: TSh {-tofauti:,}"
+
+        except ValueError:
+            self.result.text = "Jaza gharama na malipo!"
+
+SwedChenji().run()
