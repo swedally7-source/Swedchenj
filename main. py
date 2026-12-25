@@ -1,131 +1,91 @@
-
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.gridlayout import GridLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
-from kivy.core.window import Window
+from kivy.uix.textinput import TextInput
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.gridlayout import GridLayout
+import json, os
 
-Window.clearcolor = (0.05, 0.07, 0.12, 1)
+DATA_FILE = "swedshop_data.json"
 
-class SwedChenji(App):
+class SwedShopApp(App):
     def build(self):
-        self.current = "gharama"
-        self.gharama = ""
-        self.malipo = ""
+        self.data = self.load_data()
+        self.layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
+        
+        title = Label(text="SWED SHOP", font_size=32, bold=True, color=(0,0.6,0,1), size_hint_y=None, height=50)
+        self.layout.add_widget(title)
+        
+        self.info = Label(text=self.get_summary(), font_size=16, size_hint_y=None, height=80)
+        self.layout.add_widget(self.info)
 
-        main = BoxLayout(
-            orientation="vertical",
-            padding=12,
-            spacing=8
-        )
+        self.name_input = TextInput(hint_text="Jina la Bidhaa - mfano: Sukari", size_hint_y=None, height=45)
+        self.price_input = TextInput(hint_text="Bei ya Kununua", input_filter='int', size_hint_y=None, height=45)
+        self.sell_input = TextInput(hint_text="Bei ya Kuuzia", input_filter='int', size_hint_y=None, height=45)
+        self.layout.add_widget(self.name_input)
+        self.layout.add_widget(self.price_input)
+        self.layout.add_widget(self.sell_input)
 
-        main.add_widget(Label(
-            text="[b]SWED CHENJI PRO ⚡[/b]",
-            markup=True,
-            font_size=26,
-            size_hint_y=.15
-        ))
+        btn_add = Button(text="➕ ONGEZA BIDHAA", background_color=(0,0.6,0,1), size_hint_y=None, height=50)
+        btn_add.bind(on_press=self.add_product)
+        self.layout.add_widget(btn_add)
 
-        self.display = Label(
-            text="INGIZA GHARAMA",
-            font_size=20,
-            size_hint_y=.12
-        )
-        main.add_widget(self.display)
+        btn_sell = Button(text="💰 UZA - Rekodi Mauzo", background_color=(0,0.4,1,1), size_hint_y=None, height=50)
+        btn_sell.bind(on_press=self.sell_product)
+        self.layout.add_widget(btn_sell)
 
-        self.screen = Label(
-            text="0",
-            font_size=36,
-            size_hint_y=.13
-        )
-        main.add_widget(self.screen)
+        self.list_label = Label(text=self.get_list_text(), font_size=14, size_hint_y=None)
+        self.list_label.bind(texture_size=self.list_label.setter('size'))
+        scroll = ScrollView()
+        scroll.add_widget(self.list_label)
+        self.layout.add_widget(scroll)
+        return self.layout
 
-        keypad = GridLayout(
-            cols=3,
-            spacing=7,
-            size_hint_y=.48
-        )
+    def load_data(self):
+        if os.path.exists(DATA_FILE):
+            try:
+                with open(DATA_FILE) as f:
+                    return json.load(f)
+            except: pass
+        return {"products": [], "sales": 0, "profit": 0}
 
-        for n in ["1","2","3","4","5",
-                  "6","7","8","9","CLEAR",
-                  "0","⌫"]:
-            b = Button(text=n, font_size=22)
-            b.bind(on_press=self.press)
-            keypad.add_widget(b)
+    def save_data(self):
+        with open(DATA_FILE, 'w') as f:
+            json.dump(self.data, f)
 
-        main.add_widget(keypad)
+    def get_summary(self):
+        return f"Mauzo ya Leo: {self.data['sales']} Tsh\nFaida: {self.data['profit']} Tsh\nBidhaa: {len(self.data['products'])}"
 
-        actions = GridLayout(cols=2, spacing=7,
-                             size_hint_y=.15)
+    def get_list_text(self):
+        if not self.data['products']:
+            return "Hakuna bidhaa bado.\nWeka jina na bei juu uongeze."
+        txt = "BIDHAA ZILIZOPO:\n\n"
+        for p in self.data['products']:
+            txt += f"• {p['name']} - Nunua: {p['buy']} / Uza: {p['sell']}\n"
+        return txt
 
-        next_btn = Button(text="NEXT")
-        next_btn.bind(on_press=self.next)
-        actions.add_widget(next_btn)
+    def add_product(self, x):
+        name = self.name_input.text.strip()
+        if not name or not self.price_input.text or not self.sell_input.text:
+            return
+        self.data['products'].append({"name": name, "buy": int(self.price_input.text), "sell": int(self.sell_input.text)})
+        self.save_data()
+        self.name_input.text = ""
+        self.price_input.text = ""
+        self.sell_input.text = ""
+        self.info.text = self.get_summary()
+        self.list_label.text = self.get_list_text()
 
-        calc = Button(text="HESABU")
-        calc.bind(on_press=self.calculate)
-        actions.add_widget(calc)
+    def sell_product(self, x):
+        # Uza bidhaa ya kwanza kwenye orodha kwa mfano rahisi
+        if not self.data['products']:
+            return
+        p = self.data['products'][0]
+        self.data['sales'] += p['sell']
+        self.data['profit'] += (p['sell'] - p['buy'])
+        self.save_data()
+        self.info.text = self.get_summary()
 
-        main.add_widget(actions)
-
-        self.result = Label(
-            text="Chenji itaonekana hapa",
-            font_size=20,
-            size_hint_y=.15
-        )
-        main.add_widget(self.result)
-
-        return main
-
-    def press(self, btn):
-        value = btn.text
-
-        if value == "CLEAR":
-            self.gharama = ""
-            self.malipo = ""
-            self.current = "gharama"
-            self.result.text = ""
-        elif value == "⌫":
-            if self.current == "gharama":
-                self.gharama = self.gharama[:-1]
-            else:
-                self.malipo = self.malipo[:-1]
-        elif self.current == "gharama":
-            self.gharama += value
-        else:
-            self.malipo += value
-
-        self.update()
-
-    def update(self):
-        data = self.gharama if self.current == "gharama" else self.malipo
-        self.display.text = (
-            "INGIZA GHARAMA" if self.current == "gharama"
-            else "INGIZA MALIPO"
-        )
-        self.screen.text = data if data else "0"
-
-    def next(self, btn):
-        if self.current == "gharama" and self.gharama:
-            self.current = "malipo"
-            self.update()
-
-    def calculate(self, btn):
-        try:
-            if not self.gharama or not self.malipo:
-                raise ValueError
-
-            tofauti = int(self.malipo) - int(self.gharama)
-
-            if tofauti > 0:
-                self.result.text = f"CHENJI: TSh {tofauti:,}"
-            elif tofauti == 0:
-                self.result.text = "MALIPO YAMETIMIA"
-            else:
-                self.result.text = f"BAKI: TSh {-tofauti:,}"
-
-        except ValueError:
-            self.result.text = "Jaza gharama na malipo!"
-
-SwedChenji().run()
+if __name__ == '__main__':
+    SwedShopApp().run()
